@@ -33,6 +33,9 @@ interface MemberDao {
     @Query("SELECT * FROM Member WHERE dirty = 1")
     suspend fun getDirty(): List<Member>
 
+    @Query("SELECT * FROM Member")
+    suspend fun getAllList(): List<Member>
+
     @Query("SELECT * FROM Member WHERE id = :id")
     suspend fun getById(id: String): Member?
 }
@@ -56,6 +59,9 @@ interface SavingsDao {
 
     @Query("SELECT * FROM SavingsEntry WHERE dirty = 1")
     suspend fun getDirty(): List<SavingsEntry>
+
+    @Query("SELECT * FROM SavingsEntry")
+    suspend fun getAllList(): List<SavingsEntry>
 
     @Query("SELECT * FROM SavingsEntry WHERE id = :id")
     suspend fun getById(id: String): SavingsEntry?
@@ -81,6 +87,9 @@ interface LoanDao {
     @Query("SELECT * FROM Loan WHERE dirty = 1")
     suspend fun getDirty(): List<Loan>
 
+    @Query("SELECT * FROM Loan")
+    suspend fun getAllList(): List<Loan>
+
     @Query("SELECT * FROM Loan WHERE id = :id")
     suspend fun getById(id: String): Loan?
 }
@@ -105,6 +114,9 @@ interface RepaymentDao {
     @Query("SELECT * FROM Repayment WHERE dirty = 1")
     suspend fun getDirty(): List<Repayment>
 
+    @Query("SELECT * FROM Repayment")
+    suspend fun getAllList(): List<Repayment>
+
     @Query("SELECT * FROM Repayment WHERE id = :id")
     suspend fun getById(id: String): Repayment?
 }
@@ -122,4 +134,7 @@ interface AdminDao {
 
     @Query("SELECT * FROM AdminAccount WHERE dirty = 1")
     suspend fun getDirty(): List<AdminAccount>
+
+    @Query("SELECT * FROM AdminAccount")
+    suspend fun getAllList(): List<AdminAccount>
 }

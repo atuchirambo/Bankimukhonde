@@ -86,7 +86,15 @@ fun LoginScreen(viewModel: AppViewModel, onLoginSuccess: () -> Unit) {
                 errorMessage = ""
                 onLoginSuccess()
             } else {
-                errorMessage = "Incorrect username or password"
+                errorMessage = "Checking cloud account..."
+                viewModel.restoreCloudAccount(username, password) { success, _ ->
+                    if (success) {
+                        errorMessage = ""
+                        onLoginSuccess()
+                    } else {
+                        errorMessage = "Incorrect username or password"
+                    }
+                }
             }
         }
     }

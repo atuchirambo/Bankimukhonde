@@ -123,7 +123,7 @@ fun DashboardMenuItem(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** A row in a people list: a circular avatar icon, a title, a subtitle, and a chevron. */
 @Composable
-fun AvatarListItem(title: String, subtitle: String, onClick: () -> Unit) {
+fun AvatarListItem(title: String, subtitle: String, onClick: () -> Unit = {}) {
     Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),

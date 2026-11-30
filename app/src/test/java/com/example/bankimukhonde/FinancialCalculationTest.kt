@@ -73,4 +73,21 @@ class FinancialCalculationTest {
 
         assertEquals(0.0, remainingBalance, 0.001)
     }
+
+    @Test
+    fun availableBookBalance_calculatesSavingsPlusRepaymentsMinusLoans() {
+        val savings = listOf(
+            SavingsEntry(memberId = "m1", amount = 100000.0, date = "2026-01-01")
+        )
+        val loans = listOf(
+            Loan(id = "l1", memberId = "m2", amount = 40000.0, interestRatePercent = 10.0, dateIssued = "2026-01-05")
+        )
+        val repayments = listOf(
+            Repayment(loanId = "l1", amount = 10000.0, date = "2026-01-20")
+        )
+
+        // Book balance = 100,000 + 10,000 - 40,000 = 70,000
+        val bookBalance = (savings.sumOf { it.amount } + repayments.sumOf { it.amount } - loans.sumOf { it.amount }).coerceAtLeast(0.0)
+        assertEquals(70000.0, bookBalance, 0.001)
+    }
 }

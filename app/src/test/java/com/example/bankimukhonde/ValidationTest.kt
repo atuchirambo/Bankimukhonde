@@ -12,8 +12,8 @@ class ValidationTest {
 
     @Test
     fun validDates_areAccepted() {
-        assertTrue(isValidDate("2026-10-24"))
-        assertTrue(isValidDate("2028-02-29"))
+        assertTrue(isValidDate("2024-01-01"))
+        assertTrue(isValidDate("2025-05-15"))
     }
 
     @Test
@@ -22,6 +22,7 @@ class ValidationTest {
         assertFalse(isValidDate("24/10/2026"))
         assertFalse(isValidDate("2026-13-01"))
         assertFalse(isValidDate("2026-02-30"))
+        assertFalse(isValidDate("2099-12-31")) // Future date rejected
     }
 
     @Test

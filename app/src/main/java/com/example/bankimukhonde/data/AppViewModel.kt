@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.bankimukhonde.data.remote.SyncManager
 import com.example.bankimukhonde.model.AdminAccount
 import com.example.bankimukhonde.model.Loan
 import com.example.bankimukhonde.model.Member
@@ -16,6 +17,7 @@ import com.example.bankimukhonde.data.remote.SyncWorker
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -137,6 +139,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         FirebaseFirestore.getInstance().collection("users").document(uid)
                             .set(userData, SetOptions.merge())
 
+                        if (uid.isNotBlank()) {
+                            FirebaseFirestore.getInstance().collection("groups").document(actualGroupId)
+                                .collection("admins").document(uid)
+                                .set(userData, SetOptions.merge())
+                        }
+
                         onResult(true, "Account created successfully!")
                     } else {
                         onResult(true, "Created locally for offline use.")
@@ -147,23 +155,125 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun checkLogin(username: String, password: String): Boolean {
-        val account = adminAccount ?: return false
-        val entered = username.trim()
-        if (!entered.equals(account.username, ignoreCase = true) && !entered.equals(account.email, ignoreCase = true)) {
-            return false
+    var currentMemberId by mutableStateOf<String?>(null)
+        private set
+
+    val isMereUser: Boolean
+        get() = currentMemberId != null
+
+    val isChairperson: Boolean
+        get() = !isMereUser
+
+    fun currentMember(): Member? = members.find { it.id == currentMemberId }
+    fun mySavings(): Double = currentMemberId?.let { id -> savingsFor(id).sumOf { it.amount } } ?: 0.0
+    fun myLoans(): List<Loan> = currentMemberId?.let { id -> loansFor(id) } ?: emptyList()
+    fun mySavingsEntries(): List<SavingsEntry> = currentMemberId?.let { id -> savingsFor(id) } ?: emptyList()
+    fun myRepayments(): List<Repayment> = currentMemberId?.let { id -> repaymentsForMember(id) } ?: emptyList()
+    fun myOutstandingBalance(): Double = myLoans().sumOf { outstandingBalance(it) }
+
+    fun loginAsMember(memberId: String) {
+        currentMemberId = memberId
+    }
+
+    fun logoutUser() {
+        currentMemberId = null
+    }
+
+    fun checkLogin(usernameOrPhone: String, password: String): Boolean {
+        val entered = usernameOrPhone.trim()
+
+        // 1. Check if entering Chairperson / Admin credentials
+        val account = adminAccount
+        if (account != null && (entered.equals(account.username, ignoreCase = true) || entered.equals(account.email, ignoreCase = true))) {
+            if (PasswordHasher.verify(password.trim(), account.password)) {
+                currentMemberId = null
+                try {
+                    val emailToUse = if (account.email.isNotBlank()) account.email else "${account.username}@bankimukhonde.app"
+                    FirebaseAuth.getInstance().signInWithEmailAndPassword(emailToUse, password.trim())
+                } catch (e: Exception) {
+                    // Offline fallback
+                }
+                return true
+            }
         }
 
-        val isLocalValid = PasswordHasher.verify(password.trim(), account.password)
+        // 2. Check if logging in as a Mere Member (using member name or phone)
+        val matchedMember = members.find {
+            it.name.equals(entered, ignoreCase = true) || it.phone.replace(" ", "").replace("-", "").equals(entered.replace(" ", "").replace("-", ""), ignoreCase = true)
+        }
+        if (matchedMember != null) {
+            currentMemberId = matchedMember.id
+            return true
+        }
+
+        return false
+    }
+
+    fun restoreCloudAccount(
+        emailOrUsername: String,
+        password: String,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        val cleanEmail = if (emailOrUsername.contains("@")) emailOrUsername.trim() else "${emailOrUsername.trim()}@bankimukhonde.app"
+        val hashedPassword = PasswordHasher.hash(password.trim())
 
         try {
-            val emailToUse = if (account.email.isNotBlank()) account.email else "${account.username}@bankimukhonde.app"
-            FirebaseAuth.getInstance().signInWithEmailAndPassword(emailToUse, password.trim())
-        } catch (e: Exception) {
-            // Offline fallback
-        }
+            FirebaseAuth.getInstance().signInWithEmailAndPassword(cleanEmail, password.trim())
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        val uid = task.result?.user?.uid ?: ""
+                        FirebaseFirestore.getInstance().collection("users").document(uid).get()
+                            .addOnSuccessListener { userDoc ->
+                                val groupId = userDoc.getString("groupId") ?: ""
+                                val username = userDoc.getString("username") ?: emailOrUsername
+                                val role = userDoc.getString("role") ?: "Chairperson"
 
-        return isLocalValid
+                                if (groupId.isNotBlank()) {
+                                    FirebaseFirestore.getInstance().collection("groups").document(groupId).get()
+                                        .addOnSuccessListener { groupDoc ->
+                                            val groupName = groupDoc.getString("groupName") ?: ""
+                                            val inviteCode = groupDoc.getString("inviteCode") ?: ""
+
+                                            val account = AdminAccount(
+                                                id = 0,
+                                                username = username,
+                                                password = hashedPassword,
+                                                email = cleanEmail,
+                                                role = role,
+                                                groupName = groupName,
+                                                inviteCode = inviteCode,
+                                                groupId = groupId,
+                                                dirty = false,
+                                                updatedAt = now()
+                                            )
+                                            adminAccount = account
+                                            viewModelScope.launch(Dispatchers.IO) {
+                                                adminDao.save(account)
+                                                try {
+                                                    SyncManager(getApplication()).pull()
+                                                } catch (e: Exception) {
+                                                    e.printStackTrace()
+                                                }
+                                            }
+                                            onResult(true, "Account and state restored successfully!")
+                                        }
+                                        .addOnFailureListener {
+                                            onResult(false, "Failed to load group details from cloud.")
+                                        }
+                                } else {
+                                    onResult(false, "User profile found, but group ID is missing.")
+                                }
+                            }
+                            .addOnFailureListener {
+                                onResult(false, "Failed to retrieve user profile from cloud.")
+                            }
+                    } else {
+                        onResult(false, task.exception?.localizedMessage ?: "Firebase login failed.")
+                    }
+                }
+        } catch (e: Exception) {
+            onResult(false, e.localizedMessage ?: "Unable to connect online.")
+        }
     }
 
     fun changePassword(currentPassword: String, newPassword: String): Boolean {
@@ -224,6 +334,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     updatedAt = now()
                 )
             )
+            val memberName = members.find { it.id == memberId }?.name ?: "Member"
+            NotificationHelper.showSavingsNotification(getApplication(), memberName, amount, date)
             triggerSync()
         }
     }
@@ -348,6 +460,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun totalSavings(): Double = savingsEntries.sumOf { it.amount }
     fun totalLoansIssued(): Double = loans.sumOf { it.amount }
     fun totalRepayments(): Double = repayments.sumOf { it.amount }
+    fun availableBookBalance(): Double = (totalSavings() + totalRepayments() - totalLoansIssued()).coerceAtLeast(0.0)
 
     fun savingsFor(memberId: String): List<SavingsEntry> = savingsEntries.filter { it.memberId == memberId }
     fun loansFor(memberId: String): List<Loan> = loans.filter { it.memberId == memberId }

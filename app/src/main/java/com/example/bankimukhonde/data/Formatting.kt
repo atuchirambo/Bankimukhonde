@@ -9,13 +9,18 @@ import java.util.Date
 /** Today's date as 2026-10-24 */
 fun todayString(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-/** True only for a real date written as YYYY-MM-DD. */
-fun isValidDate(text: String): Boolean {
+/** True only for a real date written as YYYY-MM-DD that is not in the future. */
+fun isValidDate(text: String, allowFuture: Boolean = false): Boolean {
     if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(text)) return false
     return try {
         val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         format.isLenient = false
-        format.parse(text) != null
+        val parsed = format.parse(text) ?: return false
+        if (!allowFuture) {
+            val todayDate = format.parse(todayString()) ?: Date()
+            if (parsed.after(todayDate)) return false
+        }
+        true
     } catch (e: Exception) {
         false
     }

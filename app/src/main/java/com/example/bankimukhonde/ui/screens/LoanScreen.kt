@@ -179,7 +179,13 @@ fun IssueLoanScreen(viewModel: AppViewModel, onBack: () -> Unit, onDone: () -> U
                     AvatarListItem(title = member.name, subtitle = member.phone, onClick = { selectedMember = member })
                 }
             } else {
+                val availableBalance = viewModel.availableBookBalance()
                 Text(text = "Member: ${selectedMember!!.name}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Available Book Balance: ${money(availableBalance)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 AppTextField(value = amount, onValueChange = { amount = it }, label = "Loan Amount")
                 AppTextField(value = interestRate, onValueChange = { interestRate = it }, label = "Interest Rate (%)")
                 AppTextField(value = termMonths, onValueChange = { termMonths = it }, label = "Repayment Term (months)")
@@ -201,14 +207,16 @@ fun IssueLoanScreen(viewModel: AppViewModel, onBack: () -> Unit, onDone: () -> U
                     val amountValue = amount.trim().toDoubleOrNull()
                     val rateValue = interestRate.trim().toDoubleOrNull()
                     val termValue = termMonths.trim().toIntOrNull()
+                    val currentBookBalance = viewModel.availableBookBalance()
                     when {
                         amountValue == null -> errorMessage = "Enter the loan amount as a number"
                         amountValue <= 0.0 -> errorMessage = "Loan amount must be greater than zero"
+                        amountValue > currentBookBalance -> errorMessage = "Loan amount (${money(amountValue)}) cannot exceed available book balance (${money(currentBookBalance)})"
                         rateValue == null -> errorMessage = "Enter the interest rate as a number (0 if none)"
                         rateValue < 0.0 -> errorMessage = "Interest rate cannot be negative"
                         termValue == null -> errorMessage = "Enter the term as a whole number of months"
                         termValue < 1 || termValue > 120 -> errorMessage = "Term must be between 1 and 120 months"
-                        !isValidDate(date) -> errorMessage = "Pick a valid date"
+                        !isValidDate(date) -> errorMessage = "Pick a valid date (cannot be in the future)"
                         else -> {
                             errorMessage = ""
                             viewModel.issueLoan(selectedMember!!.id, amountValue, rateValue, date, termValue)
@@ -331,7 +339,7 @@ fun RecordRepaymentScreen(viewModel: AppViewModel, onBack: () -> Unit, onDone: (
                         amountValue <= 0.0 -> errorMessage = "Amount must be greater than zero"
                         amountValue > balance + 0.001 ->
                             errorMessage = "Amount is more than the outstanding balance (${money(balance)})"
-                        !isValidDate(date) -> errorMessage = "Pick a valid date"
+                        !isValidDate(date) -> errorMessage = "Pick a valid date (cannot be in the future)"
                         else -> {
                             errorMessage = ""
                             viewModel.recordRepayment(loan.id, amountValue, date)

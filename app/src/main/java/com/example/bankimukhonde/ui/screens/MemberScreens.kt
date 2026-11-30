@@ -149,7 +149,7 @@ fun AddMemberScreen(viewModel: AppViewModel, onBack: () -> Unit, onDone: () -> U
                 when {
                     name.isBlank() -> errorMessage = "Please enter the member's name"
                     phoneError(phone) != null -> errorMessage = phoneError(phone) ?: ""
-                    !isValidDate(dateJoined) -> errorMessage = "Pick a valid date"
+                    !isValidDate(dateJoined) -> errorMessage = "Pick a valid date (cannot be in the future)"
                     else -> {
                         errorMessage = ""
                         viewModel.addMember(name.trim(), phone.trim(), dateJoined)

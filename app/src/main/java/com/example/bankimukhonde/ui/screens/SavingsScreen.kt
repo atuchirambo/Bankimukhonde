@@ -158,7 +158,7 @@ fun RecordSavingsScreen(viewModel: AppViewModel, onBack: () -> Unit, onDone: () 
                     when {
                         amountValue == null -> errorMessage = "Enter the amount as a number"
                         amountValue <= 0.0 -> errorMessage = "Amount must be greater than zero"
-                        !isValidDate(date) -> errorMessage = "Pick a valid date"
+                        !isValidDate(date) -> errorMessage = "Pick a valid date (cannot be in the future)"
                         else -> {
                             errorMessage = ""
                             viewModel.recordSavings(selectedMember!!.id, amountValue, date)
