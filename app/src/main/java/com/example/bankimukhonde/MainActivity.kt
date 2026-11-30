@@ -89,8 +89,8 @@ fun BankimukhondeApp() {
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = bottomNavItems.any { it.route == currentRoute }
 
-    // First launch (no admin yet) -> setup. Otherwise -> welcome.
-    val startDestination = remember { if (viewModel.isAdminSetUp) "welcome" else "setup" }
+    // Default start destination is welcome screen
+    val startDestination = "welcome"
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -124,7 +124,10 @@ fun BankimukhondeApp() {
             }
 
             composable("welcome") {
-                WelcomeScreen(onGetStarted = { navController.navigate("login") })
+                WelcomeScreen(
+                    onRegister = { navController.navigate("setup") },
+                    onLogin = { navController.navigate("login") }
+                )
             }
 
             composable("login") {
